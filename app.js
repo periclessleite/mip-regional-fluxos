@@ -4,7 +4,8 @@ const $=id=>document.getElementById(id);
 const ui={stage:$('map-stage'),canvas:$('map-canvas'),labels:$('map-labels'),tooltip:$('map-tooltip'),status:$('map-status'),mode:$('mode-select'),sector:$('sector-select'),origin:$('origin-select'),destination:$('destination-select'),background:$('background-select'),count:$('arc-count'),countLabel:$('arc-count-label'),visibleCount:$('visible-count'),detail:$('flow-detail'),list:$('route-list'),routeCount:$('route-count'),matrix:$('matrix-grid'),matrixReadout:$('matrix-readout'),sectorBars:$('sector-bars'),focus:$('territory-focus')};
 const short=['Alto Sertão','Médio Sertão','Baixo S. Francisco','Leste','Grande Aracaju','Agreste Central','Centro-Sul','Vale do Rio Real','Sul'];
 const codes=['AS','MS','BF','LE','GA','AC','CS','VR','SU'];
-const num=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
+const num=new Intl.NumberFormat('pt-BR',{maximumSignificantDigits:17});
+const percent=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2});
 const fmt=v=>`R$ ${num.format(v)} mi`;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -25,6 +26,13 @@ function components(i,j,k=null){
 function pair(i,j,k=null){
   const c=components(i,j,k===null?(ui.sector.value==='all'?null:Number(ui.sector.value)):k);
   return{origin:i,destination:j,...c,value:ui.mode.value==='intermediate'?c.intermediate:ui.mode.value==='final'?c.final:c.intermediate+c.final};
+}
+function validateFlows(flows,territoryData){
+  if(!flows?.source?.sha256)throw new Error('Os dados dos fluxos precisam ser atualizados com a planilha do sistema inter-regional.');
+  if(flows.regions?.length!==9||flows.sectors?.length!==38||territoryData.length!==9||flows.regions.some((r,i)=>r!==territoryData[i].name))throw new Error('A classificação dos territórios ou setores está inconsistente.');
+  for(const block of [flows.intermediate,flows.finalDemand]){
+    if(!Array.isArray(block)||block.length!==9||block.some(origem=>!Array.isArray(origem)||origem.length!==9||origem.some(destino=>!Array.isArray(destino)||destino.length!==38||destino.some(v=>!Number.isFinite(v)))))throw new Error('Os dados de fluxo estão incompletos ou contêm valores inválidos.');
+  }
 }
 function matches(i,j){return(ui.origin.value==='all'||Number(ui.origin.value)===i)&&(ui.destination.value==='all'||Number(ui.destination.value)===j);}
 
@@ -47,20 +55,20 @@ function renderData(){
   for(let i=0;i<9;i++)for(let j=0;j<9;j++){
     if(!matches(i,j))continue;
     const f=pair(i,j);
-    if(i===j)internal+=f.value;
-    else if(f.value>0)allFlows.push(f);
+    if(i===j)internal+=Math.abs(f.value);
+    else if(f.value!==0)allFlows.push(f);
   }
-  allFlows.sort((a,b)=>b.value-a.value);
+  allFlows.sort((a,b)=>Math.abs(b.value)-Math.abs(a.value));
   const top=allFlows.slice(0,Number(ui.count.value));
   visibleFlows=[...top];
   if(selection && selection.origin!==selection.destination){
     const selected=allFlows.find(f=>pairKey(f.origin,f.destination)===pairKey(selection.origin,selection.destination));
     if(selected&&!visibleFlows.some(f=>pairKey(f.origin,f.destination)===pairKey(selected.origin,selected.destination)))visibleFlows.push(selected);
   }
-  if(!selection||!matches(selection.origin,selection.destination)||pair(selection.origin,selection.destination).value<=0){
+  if(!selection||!matches(selection.origin,selection.destination)){
     selection=allFlows.length?{origin:allFlows[0].origin,destination:allFlows[0].destination}:null;
   }
-  const cross=allFlows.reduce((sum,f)=>sum+f.value,0);
+  const cross=allFlows.reduce((sum,f)=>sum+Math.abs(f.value),0);
   ui.countLabel.textContent=ui.count.value;
   ui.visibleCount.textContent=`${visibleFlows.length} arcos · ${allFlows.length} ligações no filtro`;
   ui.routeCount.textContent=`${allFlows.length} ligações`;
@@ -70,8 +78,8 @@ function renderData(){
 function renderDetail(cross,internal){
   if(!selection){ui.detail.innerHTML='<p class="empty-copy">Nenhuma ligação externa para estes filtros. Altere a origem ou o destino para continuar.</p>';return;}
   const f=pair(selection.origin,selection.destination),inside=selection.origin===selection.destination;
-  const denominator=inside?internal:cross,share=denominator?f.value/denominator*100:0;
-  ui.detail.innerHTML=`<span class="detail-eyebrow">${inside?'FLUXO INTERNO':'FLUXO DIRIGIDO'} · 2018</span><div class="selected-pair">${esc(data.regions[f.origin])} <span>${inside?'↻':'→'}</span> ${inside?'mesmo recorte':esc(data.regions[f.destination])}</div><div class="big-value">${num.format(f.value)}</div><div class="unit-caption">R$ milhões, conforme a planilha</div><div class="share-line"><i style="width:${clamp(share,0,100)}%"></i></div><div class="share-caption"><span>Participação ${inside?'nos fluxos internos':'entre recortes'}</span><strong>${num.format(share)}%</strong></div><div class="components"><div><span>Consumo intermediário</span><strong>${num.format(f.intermediate)}</strong></div><div><span>Demanda final</span><strong>${num.format(f.final)}</strong></div></div>`;
+  const denominator=inside?internal:cross,share=denominator?Math.abs(f.value)/denominator*100:0;
+  ui.detail.innerHTML=`<span class="detail-eyebrow">${inside?'FLUXO INTERNO':'FLUXO DIRIGIDO'} · 2018</span><div class="selected-pair">${esc(data.regions[f.origin])} <span>${inside?'↻':'→'}</span> ${inside?'mesmo recorte':esc(data.regions[f.destination])}</div><div class="big-value">${num.format(f.value)}</div><div class="unit-caption">R$ milhões, conforme a planilha</div><div class="share-line"><i style="width:${clamp(share,0,100)}%"></i></div><div class="share-caption"><span>Participação em valor absoluto ${inside?'nos fluxos internos':'entre recortes'}</span><strong>${percent.format(share)}%</strong></div><div class="components"><div><span>Consumo intermediário</span><strong>${num.format(f.intermediate)}</strong></div><div><span>Demanda final</span><strong>${num.format(f.final)}</strong></div></div>`;
 }
 function renderRanking(){
   ui.list.replaceChildren();
@@ -88,13 +96,13 @@ function renderMatrix(){
   const add=(text,className,title)=>{const d=document.createElement('div');d.className=className;d.textContent=text;if(title)d.title=title;ui.matrix.appendChild(d);};
   add('O/D','matrix-corner');for(let j=0;j<9;j++)add(codes[j],'matrix-head',data.regions[j]);
   const values=Array.from({length:9},(_,i)=>Array.from({length:9},(_,j)=>pair(i,j).value));
-  const max=Math.max(...values.flat(),1);
+  const max=Math.max(...values.flat().map(Math.abs),1);
   for(let i=0;i<9;i++){
     add(codes[i],'matrix-side',data.regions[i]);
     for(let j=0;j<9;j++){
-      const v=values[i][j],level=Math.log1p(Math.max(0,v))/Math.log1p(max);
+      const v=values[i][j],level=Math.log1p(Math.abs(v))/Math.log1p(max);
       const b=document.createElement('button');b.type='button';b.className='matrix-cell'+(i===j?' internal':'')+(selection&&selection.origin===i&&selection.destination===j?' selected':'');
-      b.style.background=`hsl(${174-level*15} 55% ${13+level*48}%)`;
+      b.style.background=v<0?`hsl(3 70% ${18+level*42}%)`:`hsl(${174-level*15} 55% ${13+level*48}%)`;
       b.style.opacity=matches(i,j)?1:.32;
       b.title=`${data.regions[i]} → ${data.regions[j]}: ${fmt(v)}${i===j?' (interno)':''}`;
       b.setAttribute('aria-label',b.title);b.addEventListener('click',()=>selectPair(i,j,'matrix'));
@@ -106,9 +114,9 @@ function renderMatrix(){
 }
 function renderSectors(){
   ui.sectorBars.replaceChildren();if(!selection){ui.sectorBars.innerHTML='<p class="empty-copy">Selecione um par de recortes.</p>';return;}
-  const a=Array.from({length:38},(_,k)=>({k,name:data.sectors[k],...pair(selection.origin,selection.destination,k)})).filter(x=>x.value>0).sort((x,y)=>y.value-x.value);
-  const max=a[0]?.value||1;
-  a.slice(0,12).forEach(x=>{const b=document.createElement('button');b.type='button';b.className='sector-bar';b.title=`Filtrar o setor ${x.name}`;b.innerHTML=`<span><b>${esc(x.name)}</b><small>${num.format(x.value)}</small></span><i style="width:${Math.max(2,x.value/max*100)}%"></i>`;b.addEventListener('click',()=>{ui.sector.value=String(x.k);activateTab('flow');renderData();});ui.sectorBars.appendChild(b);});
+  const a=Array.from({length:38},(_,k)=>({k,name:data.sectors[k],...pair(selection.origin,selection.destination,k)})).filter(x=>x.value!==0).sort((x,y)=>Math.abs(y.value)-Math.abs(x.value));
+  const max=a[0]?Math.abs(a[0].value):1;
+  a.slice(0,12).forEach(x=>{const b=document.createElement('button');b.type='button';b.className='sector-bar';b.title=`Filtrar o setor ${x.name}`;b.innerHTML=`<span><b>${esc(x.name)}</b><small>${num.format(x.value)}</small></span><i style="width:${Math.max(2,Math.abs(x.value)/max*100)}%"></i>`;b.addEventListener('click',()=>{ui.sector.value=String(x.k);activateTab('flow');renderData();});ui.sectorBars.appendChild(b);});
 }
 
 function polyRings(g){return g.type==='Polygon'?g.coordinates:g.coordinates.flat();}
@@ -190,16 +198,16 @@ function makeFlowPulse(curve,color,width,phase,speed){
 }
 function buildArcs(){
   if(!arcGroup)return;scene.remove(arcGroup);dispose(arcGroup);arcGroup=new THREE.Group();scene.add(arcGroup);arcs=[];particles=[];
-  const max=Math.max(1,...data.regions.flatMap((_,i)=>data.regions.map((_,j)=>i===j?0:pair(i,j).value)));
+  const max=Math.max(1,...data.regions.flatMap((_,i)=>data.regions.map((_,j)=>i===j?0:Math.abs(pair(i,j).value))));
   visibleFlows.forEach((f,index)=>{
     const a=point(f.origin),b=point(f.destination);a.y=.93;b.y=.93;
-    const delta=b.clone().sub(a),dist=Math.hypot(delta.x,delta.z),ratio=Math.sqrt(f.value/max),direction=f.origin<f.destination?1:-1;
+    const delta=b.clone().sub(a),dist=Math.hypot(delta.x,delta.z),ratio=Math.sqrt(Math.abs(f.value)/max),direction=f.origin<f.destination?1:-1;
     const lateral=.13+Math.min(.2,dist*.04),perp=new THREE.Vector3(-delta.z/dist,0,delta.x/dist).multiplyScalar(lateral*direction);
     const lift=1.05+dist*.21+ratio*.28;
     const c1=a.clone().lerp(b,.30).add(perp).add(new THREE.Vector3(0,lift,0));
     const c2=a.clone().lerp(b,.70).add(perp).add(new THREE.Vector3(0,lift,0));
     const curve=new THREE.CubicBezierCurve3(a,c1,c2,b),selected=selection&&selection.origin===f.origin&&selection.destination===f.destination;
-    const color=f.final>f.intermediate?0xffcf9a:0x9af2e4,width=.015+.072*ratio;
+    const color=f.value<0?0xff6b6b:f.final>f.intermediate?0xffcf9a:0x9af2e4,width=.015+.072*ratio;
     if(selected){const halo=new THREE.Mesh(new THREE.TubeGeometry(curve,56,width*2.2,6,false),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.13,depthWrite:false,blending:THREE.AdditiveBlending}));arcGroup.add(halo);}
     const geometry=new THREE.TubeGeometry(curve,56,width,7,false),vertexColors=[];
     const start=new THREE.Color(color).multiplyScalar(.7),end=new THREE.Color(color).lerp(new THREE.Color(0xffffff),.45);
@@ -241,9 +249,10 @@ function bindPointer(){
   dom.addEventListener('pointercancel',()=>{pointerStart=null;});dom.addEventListener('pointerleave',()=>{if(!pointerStart)ui.tooltip.hidden=true;});
   dom.addEventListener('wheel',e=>{e.preventDefault();radius=clamp(radius+Math.sign(e.deltaY)*.7,8,19);updateCamera();},{passive:false});
 }
-function downloadCSV(){const rows=[['Origem','Destino','Consumo intermediário (R$ milhões)','Demanda final (R$ milhões)','Valor selecionado (R$ milhões)']];for(let i=0;i<9;i++)for(let j=0;j<9;j++)if(matches(i,j)){const f=pair(i,j);rows.push([data.regions[i],data.regions[j],f.intermediate.toFixed(6),f.final.toFixed(6),f.value.toFixed(6)]);}const q=x=>`"${String(x).replaceAll('"','""')}"`,csv='\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='matriz_fluxos_sergipe_2018.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function downloadCSV(){const rows=[['Origem','Destino','Consumo intermediário (R$ milhões)','Demanda final (R$ milhões)','Valor selecionado (R$ milhões)']];for(let i=0;i<9;i++)for(let j=0;j<9;j++)if(matches(i,j)){const f=pair(i,j);rows.push([data.regions[i],data.regions[j],String(f.intermediate).replace('.',','),String(f.final).replace('.',','),String(f.value).replace('.',',')]);}const q=x=>`"${String(x).replaceAll('"','""')}"`,csv='\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='matriz_fluxos_sergipe_2018.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function renderTerritoryKey(){const box=$('territory-key-items');box.replaceChildren();territories.forEach(t=>{const b=document.createElement('button');b.type='button';b.className='territory-key-item';b.title=`Destacar ${t.name} (${t.count} municípios)`;b.innerHTML=`<i style="background:${t.color}"></i><span>${esc(short[t.index])}<small>${t.count} municípios</small></span>`;b.addEventListener('click',()=>focusTerritory(t.index));box.appendChild(b);});}
 function bindPanel(id,title){const panel=$(`${id}-panel`),button=$(`${id}-toggle`),content=$(`${id}-content`);button.addEventListener('click',()=>{const collapsed=panel.classList.toggle('is-collapsed');content.hidden=collapsed;button.setAttribute('aria-expanded',String(!collapsed));button.setAttribute('aria-label',`${collapsed?'Expandir':'Minimizar'} ${title.toLowerCase()}`);button.querySelector('.panel-toggle-title').textContent=collapsed?`Mostrar ${title.toLowerCase()}`:title;button.querySelector('.panel-toggle-icon').textContent=collapsed?'+':'−';});}
 function bindUI(){bindPanel('controls','Filtros');bindPanel('inspector','Análise interativa');ui.focus.addEventListener('click',()=>{ui.origin.value='all';renderData();});for(const el of [ui.mode,ui.sector,ui.origin,ui.destination])el.addEventListener('change',renderData);ui.background.addEventListener('change',()=>{document.querySelector('.experience').dataset.background=ui.background.value;});ui.count.addEventListener('input',renderData);for(const name of ['flow','matrix','sectors'])$(`tab-${name}`).addEventListener('click',()=>activateTab(name));$('clear-filters').addEventListener('click',()=>{ui.mode.value='combined';ui.sector.value='all';ui.origin.value='all';ui.destination.value='all';ui.count.value='12';selection=null;renderData();});$('play-pause').addEventListener('click',e=>{paused=!paused;e.currentTarget.setAttribute('aria-pressed',String(paused));e.currentTarget.innerHTML=paused?'▶ <span>Retomar animação</span>':'Ⅱ <span>Pausar animação</span>';});$('reset-view').addEventListener('click',()=>{azimuth=.18;polar=.8;radius=13.5;updateCamera();});$('download-csv').addEventListener('click',downloadCSV);}
-async function start(){try{const [flows,state,municipalities,territoryData,territoryShapes]=await Promise.all([fetch('./data/flows.json').then(r=>r.json()),fetch('./data/sergipe.geojson').then(r=>r.json()),fetch('./data/municipios.geojson').then(r=>r.json()),fetch('./data/territories.json').then(r=>r.json()),fetch('./data/territories.geojson').then(r=>r.json())]);data=flows;territories=territoryData;fillControls();bindUI();renderTerritoryKey();renderData();initScene(state,municipalities,territoryShapes);}catch(error){console.error(error);ui.status.textContent='Não foi possível carregar a visualização. Atualize a página para tentar novamente.';}}
+async function start(){try{const [flows,state,municipalities,territoryData,territoryShapes]=await Promise.all([fetch('./data/flows.json?v=9ed3810b').then(r=>r.json()),fetch('./data/sergipe.geojson').then(r=>r.json()),fetch('./data/municipios.geojson').then(r=>r.json()),fetch('./data/territories.json').then(r=>r.json()),fetch('./data/territories.geojson').then(r=>r.json())]);validateFlows(flows,territoryData);data=flows;territories=territoryData;fillControls();bindUI();renderTerritoryKey();renderData();initScene(state,municipalities,territoryShapes);}catch(error){console.error(error);ui.status.textContent=error.message||'Não foi possível carregar a visualização. Atualize a página para tentar novamente.';}}
 start();
+

@@ -60,3 +60,5 @@
 .flow-spark{position:relative;display:inline-block;width:18px;height:2px;background:#8ccbbf77}
 .flow-spark::after{content:'➤';position:absolute;right:0;top:50%;transform:translateY(-50%);color:#effff9;font-size:12px;line-height:1}
 @media(max-width:560px){.territory-focus{top:57px;max-width:225px;font-size:9px}}
+
+.line.negative{background:#ff6b6b;box-shadow:0 0 7px #ff6b6b}.big-value,.components strong{overflow-wrap:anywhere}.sector-bar small{white-space:normal;overflow-wrap:anywhere;text-align:right}
