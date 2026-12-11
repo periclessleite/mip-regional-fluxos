@@ -62,20 +62,20 @@
 @media(max-width:560px){.territory-focus{top:57px;max-width:225px;font-size:9px}}
 
 /* Neutral viewer chrome; map colors and the data legend stay in color. */
-.experience[data-background="atmosphere"]{background:radial-gradient(ellipse at 51% 51%,#383838,#252525 65%,#171717 100%)}
-.experience[data-background="atmosphere"] .scene-glow{background:none}
-.experience[data-background="ocean"]{background:#3a3a3a}
-.experience[data-background="ocean"] .scene-glow{background:none}
-.experience[data-background="plain"]{background:#1b1b1b}
-.experience[data-background="plain"] .scene-glow{background:none}
-.controls,.inspector{filter:grayscale(1)}
-.territory-key,.bottomline{background:#1c1c1cee;border-color:#626262;color:#e9e9e9;box-shadow:0 12px 30px #0006}
-.territory-key summary,.territory-key summary::after,.legend,.bottom-actions{color:#e3e3e3}
-.territory-key summary span{color:#c7c7c7;border-color:#777}
-.territory-key-item{color:#eee}
-.territory-key-item small,.gesture{color:#bcbcbc}
-.territory-key-item:hover{background:#404040;border-color:#777}
-.bottom-actions button{background:#454545;border-color:#777;color:#fff}
+.experience[data-theme="gray"][data-background="atmosphere"]{background:radial-gradient(ellipse at 51% 51%,#383838,#252525 65%,#171717 100%)}
+.experience[data-theme="gray"][data-background="atmosphere"] .scene-glow{background:none}
+.experience[data-theme="gray"][data-background="ocean"]{background:#3a3a3a}
+.experience[data-theme="gray"][data-background="ocean"] .scene-glow{background:none}
+.experience[data-theme="gray"][data-background="plain"]{background:#1b1b1b}
+.experience[data-theme="gray"][data-background="plain"] .scene-glow{background:none}
+.experience[data-theme="gray"] .controls,.experience[data-theme="gray"] .inspector{filter:grayscale(1)}
+.experience[data-theme="gray"] .territory-key,.experience[data-theme="gray"] .bottomline{background:#1c1c1cee;border-color:#626262;color:#e9e9e9;box-shadow:0 12px 30px #0006}
+.experience[data-theme="gray"] .territory-key summary,.experience[data-theme="gray"] .territory-key summary::after,.experience[data-theme="gray"] .legend,.experience[data-theme="gray"] .bottom-actions{color:#e3e3e3}
+.experience[data-theme="gray"] .territory-key summary span{color:#c7c7c7;border-color:#777}
+.experience[data-theme="gray"] .territory-key-item{color:#eee}
+.experience[data-theme="gray"] .territory-key-item small,.experience[data-theme="gray"] .gesture{color:#bcbcbc}
+.experience[data-theme="gray"] .territory-key-item:hover{background:#404040;border-color:#777}
+.experience[data-theme="gray"] .bottom-actions button{background:#454545;border-color:#777;color:#fff}
 .elevation-legend{position:absolute;z-index:6;top:19px;left:50%;transform:translateX(-50%);width:260px;padding:12px 14px;background:#1c1c1cf2;border:1px solid #626262;border-radius:6px;color:#eee;font:10px/1.45 Manrope,'Segoe UI',sans-serif;box-shadow:0 12px 30px #0006}
 .elevation-legend[hidden],.territory-key[hidden]{display:none}
 .elevation-legend strong,.elevation-legend>span,.elevation-legend small{display:block}
@@ -97,4 +97,3 @@
 }
 
 .line.negative{background:#ff6b6b;box-shadow:0 0 7px #ff6b6b}.big-value,.components strong{overflow-wrap:anywhere}.sector-bar small{white-space:normal;overflow-wrap:anywhere;text-align:right}
-

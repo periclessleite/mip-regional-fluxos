@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#06121b">
   <meta name="description" content="Animação 3D dos fluxos da matriz inter-regional de insumo-produto de Sergipe em 2018.">
   <title>Mapa interativo de fluxos de Sergipe</title>
-  <link rel="stylesheet" href="./styles.css?v=cinza-elevacao">
+  <link rel="stylesheet" href="./styles.css?v=tema-azul2">
 </head>
 <body>
-  <main class="experience" data-background="atmosphere" aria-label="Visualização tridimensional da matriz inter-regional de Sergipe">
+  <main class="experience" data-background="plain" data-theme="original" aria-label="Visualização tridimensional da matriz inter-regional de Sergipe">
     <div class="scene" id="map-stage" aria-label="Mapa de Sergipe com esferas e fluxos tridimensionais">
       <div class="scene-glow" aria-hidden="true"></div>
       <div id="map-canvas"></div>
@@ -24,7 +24,8 @@
       <div class="control-fields">
         <label><span>Camada de dados</span><select id="mode-select"><option value="combined">Intermediário + demanda final</option><option value="intermediate">Consumo intermediário</option><option value="final">Demanda final</option></select></label>
         <label><span>Visualização do mapa</span><select id="view-select"><option value="flows">Fluxos entre territórios</option><option value="elevation">Municípios elevados</option></select></label>
-        <label><span>Fundo do mapa</span><select id="background-select"><option value="atmosphere">Grafite suave</option><option value="ocean">Cinza médio</option><option value="plain">Preto fosco</option></select></label>
+        <label><span>Tema da interface</span><select id="theme-select"><option value="original">Original azul</option><option value="gray">Escala de cinza</option></select></label>
+        <label><span>Fundo do mapa</span><select id="background-select"><option value="atmosphere">Atmosfera suave</option><option value="ocean">Azul profundo</option><option value="plain" selected>Escuro liso</option></select></label>
         <label><span>Setor de origem</span><select id="sector-select"><option value="all">Todos os 38 setores</option></select></label>
         <label><span>Origem</span><select id="origin-select"><option value="all">Todos os recortes</option></select></label>
         <label><span>Destino</span><select id="destination-select"><option value="all">Todos os recortes</option></select></label>
@@ -49,7 +50,7 @@
     <button type="button" class="territory-focus" id="territory-focus" hidden aria-label="Limpar destaque do território"></button>
     <div class="bottomline"><div class="legend"><span><i class="dot mint"></i> esferas: territórios</span><span><i class="line mint"></i> intermediário</span><span><i class="line amber"></i> demanda final</span><span><i class="line negative"></i> valor negativo</span><span><i class="line weight"></i> espessura: valor</span><span><i class="flow-spark"></i> pulsos: direção</span><span class="gesture">arraste para girar · role para aproximar</span></div><div class="bottom-actions"><span id="visible-count">—</span><button type="button" id="download-csv">Baixar CSV ↓</button></div></div>
   </main>
-  <script type="module" src="./app.js?v=cinza-elevacao"></script>
+  <script type="module" src="./app.js?v=tema-azul2"></script>
 </body>
 </html>
 
