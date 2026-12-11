@@ -59,8 +59,17 @@ function renderData(){
     else if(f.value!==0)allFlows.push(f);
   }
   allFlows.sort((a,b)=>Math.abs(b.value)-Math.abs(a.value));
-  const top=allFlows.slice(0,Number(ui.count.value));
-  visibleFlows=[...top];
+  // Cover as many origins as the chosen limit permits, then fill with the largest flows.
+  const limit=Number(ui.count.value),origins=new Set(),covered=[];
+  for(const flow of allFlows){
+    if(!origins.has(flow.origin)){origins.add(flow.origin);covered.push(flow);}
+  }
+  const chosen=new Set(covered.slice(0,limit).map(f=>pairKey(f.origin,f.destination)));
+  for(const flow of allFlows){
+    if(chosen.size>=limit)break;
+    chosen.add(pairKey(flow.origin,flow.destination));
+  }
+  visibleFlows=allFlows.filter(f=>chosen.has(pairKey(f.origin,f.destination)));
   if(selection && selection.origin!==selection.destination){
     const selected=allFlows.find(f=>pairKey(f.origin,f.destination)===pairKey(selection.origin,selection.destination));
     if(selected&&!visibleFlows.some(f=>pairKey(f.origin,f.destination)===pairKey(selected.origin,selected.destination)))visibleFlows.push(selected);
