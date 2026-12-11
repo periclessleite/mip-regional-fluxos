@@ -201,8 +201,9 @@ function buildArcs(){
   const max=Math.max(1,...data.regions.flatMap((_,i)=>data.regions.map((_,j)=>i===j?0:Math.abs(pair(i,j).value))));
   visibleFlows.forEach((f,index)=>{
     const a=point(f.origin),b=point(f.destination);a.y=.93;b.y=.93;
-    const delta=b.clone().sub(a),dist=Math.hypot(delta.x,delta.z),ratio=Math.sqrt(Math.abs(f.value)/max),direction=f.origin<f.destination?1:-1;
-    const lateral=.13+Math.min(.2,dist*.04),perp=new THREE.Vector3(-delta.z/dist,0,delta.x/dist).multiplyScalar(lateral*direction);
+    const delta=b.clone().sub(a),dist=Math.hypot(delta.x,delta.z),ratio=Math.sqrt(Math.abs(f.value)/max);
+    // Reversing the endpoints reverses the perpendicular, separating opposite directions.
+    const lateral=.13+Math.min(.2,dist*.04),perp=new THREE.Vector3(-delta.z/dist,0,delta.x/dist).multiplyScalar(lateral);
     const lift=1.05+dist*.21+ratio*.28;
     const c1=a.clone().lerp(b,.30).add(perp).add(new THREE.Vector3(0,lift,0));
     const c2=a.clone().lerp(b,.70).add(perp).add(new THREE.Vector3(0,lift,0));
