@@ -90,6 +90,11 @@
   .inspector{width:auto;grid-row:4}
   .bottomline{grid-row:5}
 }
-@media(min-width:821px){.experience:has(.elevation-legend:not([hidden])) .territory-focus{top:115px}}
+@media(min-width:821px){
+  .elevation-legend{top:75px;left:20px;transform:none}
+  .experience:has(.controls:not(.is-collapsed)) .elevation-legend{left:300px}
+  .experience:has(.elevation-legend:not([hidden])) .territory-focus{top:66px}
+}
 
 .line.negative{background:#ff6b6b;box-shadow:0 0 7px #ff6b6b}.big-value,.components strong{overflow-wrap:anywhere}.sector-bar small{white-space:normal;overflow-wrap:anywhere;text-align:right}
+
