@@ -27,7 +27,7 @@
         <label><span>Setor de origem</span><select id="sector-select"><option value="all">Todos os 38 setores</option></select></label>
         <label><span>Origem</span><select id="origin-select"><option value="all">Todos os recortes</option></select></label>
         <label><span>Destino</span><select id="destination-select"><option value="all">Todos os recortes</option></select></label>
-        <label class="range-label"><span>Quantidade de arcos <b id="arc-count-label">12</b></span><input type="range" id="arc-count" min="3" max="72" value="12"><small>Mais arcos mostram mais ligações; os pulsos indicam a direção.</small></label>
+        <label class="range-label"><span>Quantidade de arcos <b id="arc-count-label">12</b></span><input type="range" id="arc-count" min="3" max="72" value="12"><small>Os arcos priorizam uma saída por território e depois os maiores fluxos. Os pulsos indicam a direção.</small></label>
       </div>
       <div class="control-actions"><button type="button" id="play-pause" aria-pressed="false">Ⅱ <span>Pausar animação</span></button><button type="button" id="reset-view">↺ <span>Reenquadrar</span></button></div>
       <button type="button" id="clear-filters" class="clear-button">Limpar filtros <span>×</span></button>
@@ -47,7 +47,7 @@
     <button type="button" class="territory-focus" id="territory-focus" hidden aria-label="Limpar destaque do território"></button>
     <div class="bottomline"><div class="legend"><span><i class="dot mint"></i> esferas: territórios</span><span><i class="line mint"></i> intermediário</span><span><i class="line amber"></i> demanda final</span><span><i class="line negative"></i> valor negativo</span><span><i class="line weight"></i> espessura: valor</span><span><i class="flow-spark"></i> pulsos: direção</span><span class="gesture">arraste para girar · role para aproximar</span></div><div class="bottom-actions"><span id="visible-count">—</span><button type="button" id="download-csv">Baixar CSV ↓</button></div></div>
   </main>
-  <script type="module" src="./app.js?v=9ed3810b"></script>
+  <script type="module" src="./app.js?v=representacao-20261211"></script>
 </body>
 </html>
 
