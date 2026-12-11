@@ -11,8 +11,10 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let data,territories,scene,camera,renderer,raycaster,landGroup,arcGroup,clock;
 let arcs=[],particles=[],markers=[],territoryMeshes=[],territoryEdges=[],labelNodes=[],allFlows=[],visibleFlows=[];
+let municipalityMeshes=[],municipalityEdges=[],municipalityBaseLines=[];
 let selection=null,paused=false,azimuth=.18,polar=.8,radius=13.5,pointerStart=null,moved=false;
 let liveTime=0,lastFrame=0,activeTab='flow';
+let territoryHeights=Array(9).fill(0);
 const pointer=new THREE.Vector2();
 const pos=(lon,lat)=>new THREE.Vector3((lon+37.32)*4.05,0,-(lat+10.55)*4.05);
 const point=i=>pos(...territories[i].center);
@@ -82,7 +84,7 @@ function renderData(){
   ui.visibleCount.textContent=`${visibleFlows.length} arcos · ${allFlows.length} ligações no filtro`;
   ui.routeCount.textContent=`${allFlows.length} ligações`;
   renderDetail(cross,internal);renderRanking();renderMatrix();renderSectors();
-  if(scene){buildArcs();applyFocus();}
+  if(scene){updateTerritoryView();buildArcs();applyFocus();}
 }
 function renderDetail(cross,internal){
   if(!selection){ui.detail.innerHTML='<p class="empty-copy">Nenhuma ligação externa para estes filtros. Altere a origem ou o destino para continuar.</p>';return;}
@@ -154,11 +156,25 @@ function initScene(state,municipalities,territoryShapes){
     }
   }
   const edge=outline.map(([lon,lat])=>{const p=pos(lon,lat);p.y=.315;return p;});landGroup.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(edge),new THREE.LineBasicMaterial({color:0xd4fff0,transparent:true,opacity:.92})));
-  for(const feature of municipalities.features)for(const ring of polyRings(feature.geometry)){
-    const pts=ring.map(([lon,lat])=>{const p=pos(lon,lat);p.y=.309;return p;});
-    landGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xe7fff8,transparent:true,opacity:.21})));
+  const municipalityTerritory=new Map(territories.flatMap(t=>t.municipalities.map(m=>[String(m.code),t.index])));
+  for(const feature of municipalities.features){
+    const index=municipalityTerritory.get(String(feature.properties.codarea));
+    if(index===undefined)throw new Error('Há município sem território de planejamento.');
+    for(const polygon of polygons(feature.geometry)){
+      const region=ringPath(polygon[0],THREE.Shape);
+      for(const hole of polygon.slice(1))region.holes.push(ringPath(hole,THREE.Path));
+      const geom=new THREE.ExtrudeGeometry(region,{depth:.055,bevelEnabled:false,steps:1});geom.rotateX(-Math.PI/2);
+      const top=new THREE.MeshBasicMaterial({color:0xffae18,transparent:true});
+      const side=new THREE.MeshBasicMaterial({color:0x9a2300,transparent:true});
+      const mesh=new THREE.Mesh(geom,[top,side]);mesh.position.y=.243;mesh.userData={type:'territory',index};mesh.visible=false;landGroup.add(mesh);municipalityMeshes.push(mesh);
+      for(const ring of polygon){
+        const pts=ring.map(([lon,lat])=>{const p=pos(lon,lat);p.y=.309;return p;});
+        const outline=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xe7fff8,transparent:true,opacity:.21}));landGroup.add(outline);municipalityBaseLines.push(outline);
+        const border=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x682017,transparent:true,opacity:.8}));border.visible=false;landGroup.add(border);municipalityEdges.push({line:border,index});
+      }
+    }
   }
-  makeMarkers();arcGroup=new THREE.Group();scene.add(arcGroup);buildArcs();applyFocus();
+  makeMarkers();arcGroup=new THREE.Group();scene.add(arcGroup);updateTerritoryView();buildArcs();applyFocus();
   resize();new ResizeObserver(resize).observe(ui.canvas);bindPointer();ui.status.textContent='';animate();
 }
 function makeMarkers(){
@@ -181,10 +197,34 @@ function focusTerritory(index){
   ui.destination.value='all';
   renderData();
 }
+function updateTerritoryView(){
+  const elevated=$('view-select').value==='elevation';
+  const totals=Array.from({length:9},(_,i)=>Array.from({length:9},(_,j)=>i!==j&&matches(i,j)?Math.abs(pair(i,j).value):0).reduce((a,b)=>a+b,0));
+  const max=Math.max(0,...totals);
+  territoryHeights=totals.map(v=>elevated&&max>0?1.35*Math.sqrt(v/max):0);
+  for(const mesh of territoryMeshes){
+    mesh.visible=!elevated;
+  }
+  for(const mesh of municipalityMeshes){
+    const i=mesh.userData.index,ratio=max?totals[i]/max:0;
+    const color=new THREE.Color('#ffcf16').lerp(new THREE.Color('#dd1b05'),Math.sqrt(ratio));
+    mesh.visible=elevated;mesh.scale.y=1+territoryHeights[i]/.055;
+    mesh.material[0].color.copy(color);mesh.material[1].color.copy(color).multiplyScalar(.48);
+  }
+  for(const line of municipalityBaseLines)line.visible=!elevated;
+  for(const edge of territoryEdges)edge.line.visible=!elevated;
+  for(const edge of municipalityEdges){edge.line.visible=elevated;edge.line.position.y=territoryHeights[edge.index];}
+  for(const label of labelNodes)label.world.y=1.32+territoryHeights[label.index];
+  $('elevation-legend').hidden=!elevated;
+  $('elevation-range').textContent=`0 a ${fmt(max)}`;
+  document.querySelector('.territory-key').hidden=elevated;
+}
 function applyFocus(){
   const index=ui.origin.value==='all'?-1:Number(ui.origin.value),active=index>=0;
   for(const mesh of territoryMeshes){const bright=!active||mesh.userData.index===index;for(const material of mesh.material)material.opacity=bright?1:.2;}
+  for(const mesh of municipalityMeshes){const bright=!active||mesh.userData.index===index;for(const material of mesh.material)material.opacity=bright?1:.2;}
   for(const edge of territoryEdges)edge.line.material.opacity=(!active||edge.index===index)? .9 : .11;
+  for(const edge of municipalityEdges)edge.line.material.opacity=(!active||edge.index===index)? .8 : .11;
   for(const marker of markers){const bright=!active||marker.index===index;marker.group.scale.setScalar(active&&bright?1.28:1);marker.group.traverse(o=>{if(o.material)o.material.opacity=o.material.userData.baseOpacity*(bright?1:.22);});}
   for(const label of labelNodes){label.element.classList.toggle('focused',active&&label.index===index);label.element.classList.toggle('dimmed',active&&label.index!==index);}
   ui.focus.hidden=!active;
@@ -209,7 +249,7 @@ function buildArcs(){
   if(!arcGroup)return;scene.remove(arcGroup);dispose(arcGroup);arcGroup=new THREE.Group();scene.add(arcGroup);arcs=[];particles=[];
   const max=Math.max(1,...data.regions.flatMap((_,i)=>data.regions.map((_,j)=>i===j?0:Math.abs(pair(i,j).value))));
   visibleFlows.forEach((f,index)=>{
-    const a=point(f.origin),b=point(f.destination);a.y=.93;b.y=.93;
+    const a=point(f.origin),b=point(f.destination);a.y=.93+territoryHeights[f.origin];b.y=.93+territoryHeights[f.destination];
     const delta=b.clone().sub(a),dist=Math.hypot(delta.x,delta.z),ratio=Math.sqrt(Math.abs(f.value)/max);
     // Reversing the endpoints reverses the perpendicular, separating opposite directions.
     const lateral=.13+Math.min(.2,dist*.04),perp=new THREE.Vector3(-delta.z/dist,0,delta.x/dist).multiplyScalar(lateral);
@@ -241,10 +281,10 @@ function animate(){
     pulse.core.material.opacity=.65*fade;pulse.glow.material.opacity=.16*fade;pulse.arrow.material.opacity=.95*fade;
     pulse.tail.forEach(({mesh,opacity},k)=>{const behind=t-(k+1)*.014;mesh.visible=behind>0;if(mesh.visible){mesh.position.copy(pulse.curve.getPoint(behind));mesh.material.opacity=opacity*fade;}});
   }
-  for(const m of markers){m.group.position.y=paused?0:Math.sin(liveTime*1.8+m.index)*.04;m.orbit.rotation.z=liveTime*.22+m.index*.2;m.glow.scale.setScalar(1+(paused?0:Math.sin(liveTime*2+m.index)*.07));}
+  for(const m of markers){m.group.position.y=territoryHeights[m.index]+(paused?0:Math.sin(liveTime*1.8+m.index)*.04);m.orbit.rotation.z=liveTime*.22+m.index*.2;m.glow.scale.setScalar(1+(paused?0:Math.sin(liveTime*2+m.index)*.07));}
   projectLabels();renderer.render(scene,camera);
 }
-function hit(e){const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);raycaster.setFromCamera(pointer,camera);return raycaster.intersectObjects([...arcs,...markers.map(m=>m.sphere),...territoryMeshes],false)[0]?.object;}
+function hit(e){const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);raycaster.setFromCamera(pointer,camera);return raycaster.intersectObjects([...arcs,...markers.map(m=>m.sphere),...territoryMeshes.filter(m=>m.visible),...municipalityMeshes.filter(m=>m.visible)],false)[0]?.object;}
 function bindPointer(){
   const dom=renderer.domElement;dom.style.cursor='grab';
   dom.addEventListener('pointerdown',e=>{pointerStart={x:e.clientX,y:e.clientY,azimuth,polar};moved=false;dom.setPointerCapture(e.pointerId);dom.style.cursor='grabbing';});
@@ -262,7 +302,7 @@ function bindPointer(){
 function downloadCSV(){const rows=[['Origem','Destino','Consumo intermediário (R$ milhões)','Demanda final (R$ milhões)','Valor selecionado (R$ milhões)']];for(let i=0;i<9;i++)for(let j=0;j<9;j++)if(matches(i,j)){const f=pair(i,j);rows.push([data.regions[i],data.regions[j],String(f.intermediate).replace('.',','),String(f.final).replace('.',','),String(f.value).replace('.',',')]);}const q=x=>`"${String(x).replaceAll('"','""')}"`,csv='\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='matriz_fluxos_sergipe_2018.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function renderTerritoryKey(){const box=$('territory-key-items');box.replaceChildren();territories.forEach(t=>{const b=document.createElement('button');b.type='button';b.className='territory-key-item';b.title=`Destacar ${t.name} (${t.count} municípios)`;b.innerHTML=`<i style="background:${t.color}"></i><span>${esc(short[t.index])}<small>${t.count} municípios</small></span>`;b.addEventListener('click',()=>focusTerritory(t.index));box.appendChild(b);});}
 function bindPanel(id,title){const panel=$(`${id}-panel`),button=$(`${id}-toggle`),content=$(`${id}-content`);button.addEventListener('click',()=>{const collapsed=panel.classList.toggle('is-collapsed');content.hidden=collapsed;button.setAttribute('aria-expanded',String(!collapsed));button.setAttribute('aria-label',`${collapsed?'Expandir':'Minimizar'} ${title.toLowerCase()}`);button.querySelector('.panel-toggle-title').textContent=collapsed?`Mostrar ${title.toLowerCase()}`:title;button.querySelector('.panel-toggle-icon').textContent=collapsed?'+':'−';});}
-function bindUI(){bindPanel('controls','Filtros');bindPanel('inspector','Análise interativa');ui.focus.addEventListener('click',()=>{ui.origin.value='all';renderData();});for(const el of [ui.mode,ui.sector,ui.origin,ui.destination])el.addEventListener('change',renderData);ui.background.addEventListener('change',()=>{document.querySelector('.experience').dataset.background=ui.background.value;});ui.count.addEventListener('input',renderData);for(const name of ['flow','matrix','sectors'])$(`tab-${name}`).addEventListener('click',()=>activateTab(name));$('clear-filters').addEventListener('click',()=>{ui.mode.value='combined';ui.sector.value='all';ui.origin.value='all';ui.destination.value='all';ui.count.value='12';selection=null;renderData();});$('play-pause').addEventListener('click',e=>{paused=!paused;e.currentTarget.setAttribute('aria-pressed',String(paused));e.currentTarget.innerHTML=paused?'▶ <span>Retomar animação</span>':'Ⅱ <span>Pausar animação</span>';});$('reset-view').addEventListener('click',()=>{azimuth=.18;polar=.8;radius=13.5;updateCamera();});$('download-csv').addEventListener('click',downloadCSV);}
+function bindUI(){bindPanel('controls','Filtros');bindPanel('inspector','Análise interativa');ui.focus.addEventListener('click',()=>{ui.origin.value='all';renderData();});for(const el of [ui.mode,ui.sector,ui.origin,ui.destination,$('view-select')])el.addEventListener('change',renderData);ui.background.addEventListener('change',()=>{document.querySelector('.experience').dataset.background=ui.background.value;});ui.count.addEventListener('input',renderData);for(const name of ['flow','matrix','sectors'])$(`tab-${name}`).addEventListener('click',()=>activateTab(name));$('clear-filters').addEventListener('click',()=>{ui.mode.value='combined';ui.sector.value='all';ui.origin.value='all';ui.destination.value='all';ui.count.value='12';selection=null;renderData();});$('play-pause').addEventListener('click',e=>{paused=!paused;e.currentTarget.setAttribute('aria-pressed',String(paused));e.currentTarget.innerHTML=paused?'▶ <span>Retomar animação</span>':'Ⅱ <span>Pausar animação</span>';});$('reset-view').addEventListener('click',()=>{azimuth=.18;polar=.8;radius=13.5;updateCamera();});$('download-csv').addEventListener('click',downloadCSV);}
 async function start(){try{const [flows,state,municipalities,territoryData,territoryShapes]=await Promise.all([fetch('./data/flows.json?v=9ed3810b').then(r=>r.json()),fetch('./data/sergipe.geojson').then(r=>r.json()),fetch('./data/municipios.geojson').then(r=>r.json()),fetch('./data/territories.json').then(r=>r.json()),fetch('./data/territories.geojson').then(r=>r.json())]);validateFlows(flows,territoryData);data=flows;territories=territoryData;fillControls();bindUI();renderTerritoryKey();renderData();initScene(state,municipalities,territoryShapes);}catch(error){console.error(error);ui.status.textContent=error.message||'Não foi possível carregar a visualização. Atualize a página para tentar novamente.';}}
 start();
 
